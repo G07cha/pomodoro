@@ -108,7 +108,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-positioner",
  "tauri-plugin-updater",
- "ticking-timer",
+ "tokio",
  "ts-rs",
  "window-vibrancy",
 ]
@@ -5081,15 +5081,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ticking-timer"
-version = "0.2.0"
-source = "git+https://github.com/g07cha/ticking-timer?branch=main#e2f60085dbc95308f1b3ae2a7e0e27d4f3d77233"
-dependencies = [
- "crossbeam-channel",
- "thiserror 1.0.64",
-]
-
-[[package]]
 name = "time"
 version = "0.1.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5140,8 +5131,20 @@ dependencies = [
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",
+ "tokio-macros",
  "tracing",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e06d43f1345a3bcd39f6a56dbb7dcab2ba47e68e8ac134855e7e2bdbaf8cab8"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.100",
 ]
 
 [[package]]
