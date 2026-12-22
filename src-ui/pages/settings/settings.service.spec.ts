@@ -50,7 +50,7 @@ describe('Settings service', () => {
       shouldPlaySound: true,
     });
 
-    expect(setSettingsMock).resolves.toEqual({
+    await expect(setSettingsMock).resolves.toEqual({
       newSettings: {
         toggle_timer_shortcut: 'Ctrl + C',
         long_relax_duration_secs: 20,
