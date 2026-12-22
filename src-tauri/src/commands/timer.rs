@@ -23,12 +23,10 @@ pub fn toggle_timer<R: Runtime>(
   window: Window<R>,
   timer: State<'_, TimerState>,
 ) -> Result<(), String> {
-  timer
-    .toggle()
-    .map_err(|_| "Failed to toggle timer".to_string())?;
+  timer.toggle();
 
   window
-    .emit("timer-running-change", *timer.is_running())
+    .emit("timer-running-change", timer.is_running())
     .map_err(|_| "Failed to communicate running state".to_string())
 }
 
@@ -42,12 +40,8 @@ pub fn reset_timer<R: Runtime>(
   let pomodoro_state = pomodoro_state.lock().unwrap();
 
   let new_duration = pomodoro_state.duration(&settings.read().unwrap());
-  timer
-    .reset(new_duration)
-    .map_err(|_| "Failed to reset timer".to_string())?;
-  timer
-    .resume()
-    .map_err(|_| "Failed to resume timer".to_string())?;
+  timer.reset(new_duration);
+  timer.resume();
 
   window
     .emit::<TimerStatePayload>(
@@ -79,12 +73,8 @@ pub fn next_timer_cycle<R: Runtime>(
 
   *pomodoro_state = update_pomodoro_state(&pomodoro_state);
   let new_duration = pomodoro_state.duration(&settings.read().unwrap());
-  timer
-    .reset(new_duration)
-    .map_err(|_| "Failed to reset timer".to_string())?;
-  timer
-    .resume()
-    .map_err(|_| "Failed to resume timer".to_string())?;
+  timer.reset(new_duration);
+  timer.resume();
 
   window
     .emit::<TimerStatePayload>(
@@ -99,7 +89,7 @@ pub fn next_timer_cycle<R: Runtime>(
     .map_err(|_| "Failed to communicate new state".to_string())?;
 
   window
-    .emit("timer-running-change", *timer.is_running())
+    .emit("timer-running-change", timer.is_running())
     .map_err(|_| "Failed to communicate running state".to_string())
 }
 

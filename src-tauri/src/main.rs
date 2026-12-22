@@ -19,7 +19,7 @@ use serde::Serialize;
 use state::{Pomodoro, Settings};
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
-use ticking_timer::Timer;
+use timer::Timer;
 use ts_rs::TS;
 use ui::tray::setup_tray;
 use ui::window::setup_main_window;
@@ -27,6 +27,7 @@ use ui::window::setup_main_window;
 mod commands;
 mod helpers;
 mod state;
+mod timer;
 mod ui;
 
 use crate::state::TimerMode;
@@ -102,7 +103,7 @@ fn create_app<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::App<R> {
       let (timer_end_sender, timer_end_receiver) = mpsc::sync_channel(1);
 
       let timer = Timer::new(
-        Duration::from_millis(100),
+        Duration::from_secs(1),
         create_timer_listener(app_handle, timer_end_sender),
       );
 
@@ -121,7 +122,7 @@ fn create_app<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::App<R> {
             eprintln!("Failed to load settings with error {:?}", error);
           }
         }
-        app.state::<TimerState>().reset(work_duration).unwrap();
+        app.state::<TimerState>().reset(work_duration);
       }
 
       setup_tray(app).unwrap();
