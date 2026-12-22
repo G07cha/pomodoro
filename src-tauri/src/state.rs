@@ -55,7 +55,7 @@ impl Pomodoro {
     match self.mode {
       TimerMode::Work => settings.work_duration,
       TimerMode::Relax => {
-        if self.cycles % 4 == 0 && self.cycles > 0 {
+        if self.cycles.is_multiple_of(4) && self.cycles > 0 {
           settings.long_relax_duration
         } else {
           settings.relax_duration

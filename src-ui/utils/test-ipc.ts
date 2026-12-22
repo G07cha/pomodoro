@@ -2,7 +2,14 @@ import { mockIPC } from '@tauri-apps/api/mocks';
 
 // Re-export for convenience
 export { clearMocks } from '@tauri-apps/api/mocks';
-const ipcListeners: Record<string, ((payload: unknown) => void)[]> = {};
+const ipcListeners: Record<string, number[]> = {};
+
+const runCallback = (id: number, data: unknown) =>
+  (
+    window as unknown as {
+      __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => void };
+    }
+  ).__TAURI_INTERNALS__.runCallback(id, data);
 
 const pendingCommands: Record<
   string,
@@ -23,11 +30,9 @@ export const setupIPCMock = () => {
       typeof args.event === 'string' &&
       command === 'plugin:event|listen'
     ) {
-      const eventCallbackId = `_${args.handler}` as keyof typeof window;
-      const listener: (payload: unknown) => void = window[eventCallbackId];
       ipcListeners[args.event] = [
         ...(ipcListeners[args.event] ?? []),
-        listener,
+        args.handler as number,
       ];
       return Promise.resolve() as MockIPCResponse;
     }
@@ -52,7 +57,7 @@ export const emitEvent = (name: string, payload: unknown) => {
   }
 
   for (const listener of listeners) {
-    listener({ payload });
+    runCallback(listener, { payload });
   }
 };
 
