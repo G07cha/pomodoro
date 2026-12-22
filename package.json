@@ -30,7 +30,7 @@
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
     "@tauri-apps/cli": "^2.13.1",
-    "@types/node": "^20.19.43",
+    "@types/node": "^22.0.0",
     "happy-dom": "^21.0.4",
     "less": "^4.2.0",
     "postcss-less": "^6.0.0",
