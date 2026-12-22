@@ -31,11 +31,11 @@ pub fn register_toggle_shortcut<R: Runtime>(
     .on_shortcut(shortcut, |app_handle, _, event| {
       if event.state == ShortcutState::Pressed {
         let timer = app_handle.state::<TimerState>();
-        timer.toggle().expect("Failed to toggle timer");
+        timer.toggle();
         app_handle
           .get_webview_window(MAIN_WINDOW_LABEL)
           .expect("Failed to find main window")
-          .emit("timer-running-change", *timer.is_running())
+          .emit("timer-running-change", timer.is_running())
           .unwrap();
       }
     })?;

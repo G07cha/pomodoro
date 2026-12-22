@@ -55,7 +55,7 @@ pub fn set_settings<R: Runtime>(
 
   *settings = new_settings.into();
 
-  timer.reset(settings.work_duration).unwrap();
+  timer.reset(settings.work_duration);
 
   app_handle
     .emit_to(
