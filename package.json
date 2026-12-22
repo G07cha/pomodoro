@@ -29,10 +29,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
-    "@tauri-apps/cli": "^2.0.4",
-    "@typescript-eslint/eslint-plugin": "^8.12.2",
-    "@typescript-eslint/parser": "^8.12.2",
-    "globals": "^15.11.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^20.19.43",
     "happy-dom": "^21.0.4",
     "less": "^4.2.0",
     "postcss-less": "^6.0.0",
@@ -43,11 +41,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.0.3",
-    "@tauri-apps/plugin-autostart": "^2.0.0",
-    "@tauri-apps/plugin-dialog": "^2.0.0",
-    "@tauri-apps/plugin-fs": "^2.0.1",
-    "@tauri-apps/plugin-shell": "^2.2.1",
-    "@tauri-apps/plugin-updater": "^2.0.0"
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-autostart": "^2.7.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0"
   }
 }

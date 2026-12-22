@@ -54,3 +54,7 @@ codegen-units = 1 # Compile crates one after another so the compiler can optimiz
 lto = true # Enables link to optimizations
 opt-level = "s" # Optimize for binary size
 strip = true # Remove debug symbols
+
+[lints.rust]
+# `msg_send!`/`class!` from objc 0.2 (re-exported by tauri-nspanel) expand to `cfg(feature = "cargo-clippy")`
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }
