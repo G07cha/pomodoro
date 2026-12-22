@@ -175,9 +175,8 @@ pub fn setup_tray<R: Runtime>(app: &mut App<R>) -> Result<()> {
 
   let tray = TrayIconBuilder::with_id(TRAY_ID)
     .menu(&menu)
-    .icon(app.default_window_icon().unwrap().clone())
-    .menu_on_left_click(false)
-    .icon_as_template(true);
+    .icon_templated(app.default_window_icon().unwrap().clone())
+    .show_menu_on_left_click(false);
 
   #[cfg(target_os = "windows")]
   let tray = tray.icon(tauri::include_image!(
