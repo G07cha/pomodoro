@@ -27,12 +27,12 @@ jobs:
 
     runs-on: ${{ matrix.platform.host }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Setup environment
         uses: ./.github/actions/setup-env
       - name: Add target
         run: rustup target add ${{ matrix.platform.target }}
-      - uses: apple-actions/import-codesign-certs@v2
+      - uses: apple-actions/import-codesign-certs@v7
         if: startsWith(matrix.platform.target, 'aarch64-apple-darwin') || startsWith(matrix.platform.target, 'x86_64-apple-darwin')
         with:
           p12-file-base64: ${{ secrets.APPLE_CERTIFICATE }}
@@ -41,9 +41,9 @@ jobs:
         if: startsWith(matrix.platform.target, 'aarch64-apple-darwin') || startsWith(matrix.platform.target, 'x86_64-apple-darwin')
         run: security find-identity -v -p codesigning ${{ runner.temp }}/build.keychain
       - name: Create release
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         with:
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
           tagName: v__VERSION__
           releaseName: 'v__VERSION__'
           args: --target ${{ matrix.platform.target }}

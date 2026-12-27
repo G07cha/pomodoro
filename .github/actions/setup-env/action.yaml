@@ -13,7 +13,7 @@ runs:
         workspaces: |
           src-tauri
         shared-key: base-env
-    - uses: actions/setup-node@v3
+    - uses: actions/setup-node@v7
       with:
         node-version-file: '.nvmrc'
         cache: 'npm'
