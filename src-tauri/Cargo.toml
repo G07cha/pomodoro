@@ -29,8 +29,9 @@ tauri-plugin-positioner = { version = "2.0.2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2" }
-monitor = { git = "https://github.com/ahkohd/tauri-toolkit", branch = "v2" }
+tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.1" }
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 tauri-plugin-autostart = "2"
@@ -54,7 +55,3 @@ codegen-units = 1 # Compile crates one after another so the compiler can optimiz
 lto = true # Enables link to optimizations
 opt-level = "s" # Optimize for binary size
 strip = true # Remove debug symbols
-
-[lints.rust]
-# `msg_send!`/`class!` from objc 0.2 (re-exported by tauri-nspanel) expand to `cfg(feature = "cargo-clippy")`
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }

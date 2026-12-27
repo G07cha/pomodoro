@@ -68,51 +68,34 @@ fn handle_menu_event<R: Runtime>(app_handle: &AppHandle<R>, event: MenuEvent) {
 }
 
 #[cfg(target_os = "macos")]
-fn position_menubar_panel<R: Runtime>(app_handle: &tauri::AppHandle<R>, padding_top: f64) {
-  use tauri_nspanel::{
-    cocoa::{
-      base::id,
-      foundation::{NSPoint, NSRect},
-    },
-    objc::{class, msg_send, runtime::NO, sel, sel_impl},
-  };
+fn position_menubar_panel(panel: &objc2_app_kit::NSPanel, padding_top: f64) {
+  use objc2_app_kit::{NSEvent, NSScreen};
+  use objc2_foundation::{MainThreadMarker, NSMouseInRect};
 
-  let window = app_handle.get_webview_window(MAIN_WINDOW_LABEL).unwrap();
-  let monitor = monitor::get_monitor_with_cursor().unwrap();
+  let mtm = MainThreadMarker::new().expect("Panel must be positioned on the main thread");
+  let mouse_location = NSEvent::mouseLocation();
 
-  let scale_factor = monitor.scale_factor();
+  let visible_area = NSScreen::screens(mtm)
+    .iter()
+    .find(|screen| NSMouseInRect(mouse_location, screen.frame(), false))
+    .expect("No screen contains the cursor")
+    .visibleFrame();
 
-  let visible_area = monitor.visible_area();
+  let mut win_frame = panel.frame();
 
-  let monitor_pos = visible_area.position().to_logical::<f64>(scale_factor);
-
-  let monitor_size = visible_area.size().to_logical::<f64>(scale_factor);
-
-  let mouse_location: NSPoint = unsafe { msg_send![class!(NSEvent), mouseLocation] };
-
-  let handle: id = window.ns_window().unwrap() as _;
-
-  let mut win_frame: NSRect = unsafe { msg_send![handle, frame] };
-
-  win_frame.origin.y = (monitor_pos.y + monitor_size.height) - win_frame.size.height;
-
-  win_frame.origin.y -= padding_top;
+  // AppKit's origin is at the bottom left, so the top of the screen is `origin.y + height`
+  win_frame.origin.y =
+    (visible_area.origin.y + visible_area.size.height) - win_frame.size.height - padding_top;
 
   win_frame.origin.x = {
     let top_right = mouse_location.x + (win_frame.size.width / 2.0);
+    let screen_right = visible_area.origin.x + visible_area.size.width;
+    let overflow = (top_right - screen_right).max(0.0);
 
-    let is_offscreen = top_right > monitor_pos.x + monitor_size.width;
-
-    if !is_offscreen {
-      mouse_location.x - (win_frame.size.width / 2.0)
-    } else {
-      let diff = top_right - (monitor_pos.x + monitor_size.width);
-
-      mouse_location.x - (win_frame.size.width / 2.0) - diff
-    }
+    mouse_location.x - (win_frame.size.width / 2.0) - overflow
   };
 
-  let _: () = unsafe { msg_send![handle, setFrame: win_frame display: NO] };
+  panel.setFrame_display(win_frame, false);
 }
 
 fn handle_tray_icon_event<R: Runtime>(tray: &TrayIcon<R>, event: TrayIconEvent) {
@@ -131,10 +114,10 @@ fn handle_tray_icon_event<R: Runtime>(tray: &TrayIcon<R>, event: TrayIconEvent) 
 
       let main_panel = app.get_webview_panel(MAIN_WINDOW_LABEL).unwrap();
       if main_panel.is_visible() {
-        main_panel.order_out(None);
+        main_panel.hide();
       } else {
-        position_menubar_panel(app, 0.0);
-        main_panel.show();
+        position_menubar_panel(main_panel.as_panel(), 0.0);
+        main_panel.show_and_make_key();
       }
     }
 
