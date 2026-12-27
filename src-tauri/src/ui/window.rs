@@ -5,6 +5,16 @@ use tauri::{
   WindowEvent,
 };
 
+#[cfg(target_os = "macos")]
+tauri_nspanel::tauri_panel! {
+  panel!(MenubarPanel {
+    config: {
+      // Borderless windows can't become key by default, which would break hiding on focus loss
+      can_become_key_window: true
+    }
+  })
+}
+
 #[allow(dead_code)]
 fn decorate_window<R: Runtime>(window: &WebviewWindow<R>) {
   #[cfg(target_os = "macos")]
@@ -67,24 +77,19 @@ pub fn setup_main_window<R: Runtime>(app_handle: &AppHandle<R>) -> Result<Webvie
 
   #[cfg(target_os = "macos")]
   {
-    use tauri_nspanel::{
-      cocoa::appkit::{NSMainMenuWindowLevel, NSWindowCollectionBehavior},
-      WebviewWindowExt,
-    };
+    use objc2_app_kit::{NSMainMenuWindowLevel, NSWindowCollectionBehavior, NSWindowStyleMask};
+    use tauri_nspanel::WebviewWindowExt;
 
-    let panel = main_window.to_panel().unwrap();
+    let panel = main_window.to_panel::<MenubarPanel<R>>()?;
 
-    panel.set_style_mask(NSWindowStyleMaskNonActivatingPanel);
-    panel.set_collection_behaviour(
-      NSWindowCollectionBehavior::NSWindowCollectionBehaviorTransient
-        | NSWindowCollectionBehavior::NSWindowCollectionBehaviorMoveToActiveSpace
-        | NSWindowCollectionBehavior::NSWindowCollectionBehaviorFullScreenAuxiliary
-        | NSWindowCollectionBehavior::NSWindowCollectionBehaviorIgnoresCycle,
+    panel.set_style_mask(NSWindowStyleMask::NonactivatingPanel)?;
+    panel.set_collection_behavior(
+      NSWindowCollectionBehavior::Transient
+        | NSWindowCollectionBehavior::MoveToActiveSpace
+        | NSWindowCollectionBehavior::FullScreenAuxiliary
+        | NSWindowCollectionBehavior::IgnoresCycle,
     );
-
-    #[allow(non_upper_case_globals)]
-    const NSWindowStyleMaskNonActivatingPanel: i32 = 1 << 7;
-    panel.set_level(NSMainMenuWindowLevel + 1);
+    panel.set_level(NSMainMenuWindowLevel as i64 + 1);
   }
 
   #[cfg(not(test))]

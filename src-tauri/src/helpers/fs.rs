@@ -54,7 +54,7 @@ mod tests {
     let app_handle = app.app_handle();
 
     assert!(save_settings(
-      &app_handle,
+      app_handle,
       &Settings {
         work_duration: Duration::from_secs(100),
         relax_duration: Duration::from_secs(50),
@@ -79,9 +79,9 @@ mod tests {
       should_play_sound: Some(true),
     };
 
-    save_settings(&app_handle, &settings)?;
+    save_settings(app_handle, &settings)?;
 
-    assert_eq!(load_settings(&app_handle)?, settings);
+    assert_eq!(load_settings(app_handle)?, settings);
 
     Ok(())
   }
