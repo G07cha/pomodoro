@@ -111,7 +111,7 @@ pub fn setup_settings_window<R: Runtime>(app_handle: &AppHandle<R>) -> Result<We
   .title("Pomodoro settings")
   .visible(false)
   .resizable(false)
-  .inner_size(350., 325.)
+  .inner_size(350., 330.)
   .focused(true)
   .skip_taskbar(true)
   .on_page_load(|window, payload| {
