@@ -45,6 +45,9 @@ pub const MAIN_WINDOW_LABEL: &str = "main";
 pub const SETTINGS_WINDOW_LABEL: &str = "settings";
 pub const ABOUT_WINDOW_LABEL: &str = "about";
 
+// Bundled resources keep the path they have relative to `src-tauri`
+const BELL_AUDIO_RESOURCE: &str = "resources/audio/bell.mp3";
+
 pub type TimerState = Arc<Timer>;
 pub type SettingsState = RwLock<Settings>;
 pub type PomodoroState = Mutex<Pomodoro>;
@@ -55,7 +58,7 @@ fn create_audio_notification_thread<R: tauri::Runtime>(
 ) -> Result<()> {
   let bell_audio_path = app_handle
     .path()
-    .resolve("audio/bell.mp3", tauri::path::BaseDirectory::Resource)?
+    .resolve(BELL_AUDIO_RESOURCE, tauri::path::BaseDirectory::Resource)?
     .to_string_lossy()
     .into_owned();
 
@@ -170,6 +173,13 @@ fn main() {
 mod tests {
   use super::*;
   use tauri::{Manager, WebviewWindowBuilder};
+
+  #[test]
+  fn bell_audio_resource_exists() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(BELL_AUDIO_RESOURCE);
+
+    assert!(path.is_file(), "{} is missing", path.display());
+  }
 
   #[test]
   fn it_creates_main_window() -> Result<()> {
