@@ -13,7 +13,7 @@ use commands::settings::*;
 use commands::timer::*;
 use helpers::fs::load_settings;
 use helpers::shortcuts::setup_shortcuts;
-use helpers::sound::SoundPlayer;
+use helpers::sound::play_sound;
 use helpers::timer::create_timer_listener;
 use serde::Serialize;
 use state::{Pomodoro, Settings};
@@ -58,25 +58,25 @@ fn create_audio_notification_thread<R: tauri::Runtime>(
 ) -> Result<()> {
   let bell_audio_path = app_handle
     .path()
-    .resolve(BELL_AUDIO_RESOURCE, tauri::path::BaseDirectory::Resource)?
-    .to_string_lossy()
-    .into_owned();
+    .resolve(BELL_AUDIO_RESOURCE, tauri::path::BaseDirectory::Resource)?;
 
   thread::spawn({
     let app_handle = app_handle.clone();
-    move || match SoundPlayer::new() {
-      Ok(sound_player) => {
-        for _ in timer_end_receiver {
-          let settings_state = app_handle.state::<SettingsState>();
-          let settings_state = settings_state.read().unwrap();
-          if settings_state.should_play_sound == Some(true) {
-            if let Err(error) = sound_player.play(&bell_audio_path) {
-              eprintln!("Unable to play sound due to error {:?}", error);
-            }
+    move || {
+      for _ in timer_end_receiver {
+        // Don't hold the lock while playing, it would block saving the settings
+        let should_play_sound = app_handle
+          .state::<SettingsState>()
+          .read()
+          .unwrap()
+          .should_play_sound;
+
+        if should_play_sound == Some(true) {
+          if let Err(error) = play_sound(&bell_audio_path) {
+            eprintln!("Unable to play sound due to error {:?}", error);
           }
         }
       }
-      Err(error) => eprintln!("Unable to initialize sound player due to error {:?}", error),
     }
   });
 

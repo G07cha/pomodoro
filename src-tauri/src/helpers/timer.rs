@@ -48,8 +48,8 @@ pub fn create_timer_listener<R: Runtime>(
           },
         )
         .unwrap();
-      // The sound is optional: the receiver might be gone (e.g. there is no audio device) or
-      // still busy playing, neither should affect the timer
+      // The sound is optional: a receiver that is gone or still busy playing should not
+      // affect the timer
       let _ = timer_end_sender.try_send(());
     }
   }
