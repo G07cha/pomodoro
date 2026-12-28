@@ -4,7 +4,7 @@ use ts_rs::TS;
 
 use crate::{
   helpers::{fs::save_settings, shortcuts::update_toggle_shortcut},
-  state::{Settings, TimerMode},
+  state::Settings,
   PomodoroState, SettingsState, TimerState, TimerStatePayload, MAIN_WINDOW_LABEL,
 };
 
@@ -52,20 +52,30 @@ pub fn set_settings<R: Runtime>(
 
   *settings = new_settings.into();
 
-  timer.reset(settings.work_duration);
+  {
+    let pomodoro = pomodoro_state.lock().unwrap();
+    let duration = pomodoro.duration(&settings);
 
-  app_handle
-    .emit_to(
-      EventTarget::webview_window(MAIN_WINDOW_LABEL),
-      "timer-state",
-      TimerStatePayload {
-        cycle: pomodoro_state.lock().unwrap().cycles,
-        duration_secs: settings.work_duration.as_secs() as u32,
-        is_ended: false,
-        mode: TimerMode::Work,
-      },
-    )
-    .expect("Cannot send event to main window");
+    // Other settings should not affect the session in progress
+    if duration != pomodoro.duration(&old_settings) {
+      timer.reset(duration);
+
+      let main_window = EventTarget::webview_window(MAIN_WINDOW_LABEL);
+      app_handle
+        .emit_to(
+          main_window.clone(),
+          "timer-state",
+          TimerStatePayload {
+            cycle: pomodoro.cycles,
+            duration_secs: duration.as_secs() as u32,
+            is_ended: false,
+            mode: pomodoro.mode,
+          },
+        )
+        .and_then(|_| app_handle.emit_to(main_window, "timer-running-change", false))
+        .map_err(|e| format!("Failed to communicate new state, {}", e))?;
+    }
+  }
 
   save_settings(&app_handle, &settings)
     .map_err(|e| format!("Failed to write settings with error {}", e))?;
@@ -78,4 +88,85 @@ pub fn set_settings<R: Runtime>(
   .map_err(|e| format!("Failed to update shortcut with error {}", e))?;
 
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use std::{
+    sync::{Arc, Mutex, RwLock},
+    time::Duration,
+  };
+
+  use serial_test::serial;
+  use tauri::{test, App, Manager};
+
+  use super::*;
+  use crate::{
+    state::{Pomodoro, TimerMode},
+    timer::Timer,
+  };
+
+  fn app_with_running_timer(mode: TimerMode) -> App<test::MockRuntime> {
+    let app = test::mock_app();
+    let settings = Settings::default();
+    let pomodoro = Pomodoro { cycles: 0, mode };
+    let timer = Timer::new(Duration::from_secs(1), |_| {});
+    timer.reset(pomodoro.duration(&settings));
+    timer.resume();
+
+    app.manage::<SettingsState>(RwLock::new(settings));
+    app.manage::<PomodoroState>(Mutex::new(pomodoro));
+    app.manage::<TimerState>(Arc::new(timer));
+    app
+  }
+
+  fn save(app: &App<test::MockRuntime>, settings: Settings) -> Result<(), String> {
+    set_settings(
+      settings.into(),
+      app.state(),
+      app.state(),
+      app.state(),
+      app.handle().clone(),
+    )
+  }
+
+  #[serial(fs)]
+  #[test]
+  fn it_keeps_session_when_its_duration_is_unchanged() -> Result<(), String> {
+    let app = app_with_running_timer(TimerMode::Relax);
+
+    save(
+      &app,
+      Settings {
+        work_duration: Duration::from_secs(60),
+        should_play_sound: Some(true),
+        ..Default::default()
+      },
+    )?;
+
+    assert!(app.state::<TimerState>().is_running());
+
+    Ok(())
+  }
+
+  #[serial(fs)]
+  #[test]
+  fn it_resets_to_new_duration_of_current_mode() -> Result<(), String> {
+    let app = app_with_running_timer(TimerMode::Relax);
+    let relax_duration = Duration::from_secs(120);
+
+    save(
+      &app,
+      Settings {
+        relax_duration,
+        ..Default::default()
+      },
+    )?;
+
+    let timer = app.state::<TimerState>();
+    assert!(!timer.is_running());
+    assert_eq!(timer.remaining(), relax_duration);
+
+    Ok(())
+  }
 }
