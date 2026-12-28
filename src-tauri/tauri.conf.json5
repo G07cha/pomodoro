@@ -55,7 +55,7 @@
   "app": {
     "macOSPrivateApi": true,
     "security": {
-      "csp": "Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost 'self'; img-src 'self'; style-src 'self'; frame-ancestors 'self'; form-action 'self';",
+      "csp": "default-src 'none'; script-src 'self'; connect-src ipc: http://ipc.localhost 'self'; img-src 'self'; style-src 'self'; frame-ancestors 'self'; form-action 'self';",
       "pattern": {
         "use": "brownfield"
       }
