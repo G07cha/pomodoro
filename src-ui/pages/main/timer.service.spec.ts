@@ -62,4 +62,30 @@ describe('Timer service', () => {
     expect(onTickSpy).toBeCalledTimes(1);
     expect(onTickSpy).toBeCalledWith(Duration.fromSecs(10));
   });
+
+  test.each<[TimerMode, number, number]>([
+    ['Work', 0, 0],
+    ['Relax', 1, 1],
+    ['Work', 3, 3],
+    ['Relax', 4, 4],
+    ['Work', 4, 0],
+    ['Relax', 5, 1],
+    ['Relax', 8, 4],
+  ])(
+    'counts sessions since the long break (%s, cycle %i)',
+    async (mode, cycle, expected) => {
+      const getTimerStateMock = mockCommand('get_timer_state', {
+        mode,
+        cycle,
+        duration_secs: 10,
+        is_ended: false,
+      } satisfies TimerStatePayload);
+
+      const timerService = new TimerService();
+
+      await getTimerStateMock;
+
+      expect(timerService.completedSessions).toBe(expected);
+    },
+  );
 });

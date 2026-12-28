@@ -45,7 +45,11 @@ impl Default for Settings {
   }
 }
 
+/// Number of work sessions after which the break is long.
+const SESSIONS_BEFORE_LONG_RELAX: u32 = 4;
+
 pub struct Pomodoro {
+  /// Number of completed work sessions.
   pub cycles: u32,
   pub mode: TimerMode,
 }
@@ -55,12 +59,51 @@ impl Pomodoro {
     match self.mode {
       TimerMode::Work => settings.work_duration,
       TimerMode::Relax => {
-        if self.cycles.is_multiple_of(4) && self.cycles > 0 {
+        if self.cycles.is_multiple_of(SESSIONS_BEFORE_LONG_RELAX) && self.cycles > 0 {
           settings.long_relax_duration
         } else {
           settings.relax_duration
         }
       }
+    }
+  }
+
+  /// Switches between work and break.
+  pub fn advance(&mut self) {
+    match self.mode {
+      TimerMode::Work => {
+        self.cycles += 1;
+        self.mode = TimerMode::Relax;
+      }
+      TimerMode::Relax => self.mode = TimerMode::Work,
+    }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn every_fourth_relax_is_long() {
+    let settings = Settings::default();
+    let mut pomodoro = Pomodoro {
+      cycles: 0,
+      mode: TimerMode::Work,
+    };
+
+    for session in 1..=12 {
+      assert_eq!(pomodoro.duration(&settings), settings.work_duration);
+
+      pomodoro.advance();
+      let expected = if session % 4 == 0 {
+        settings.long_relax_duration
+      } else {
+        settings.relax_duration
+      };
+      assert_eq!(pomodoro.duration(&settings), expected, "session {session}");
+
+      pomodoro.advance();
     }
   }
 }

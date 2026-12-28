@@ -4,6 +4,8 @@ import type { TimerStatePayload } from '~bindings/TimerStatePayload';
 import { Duration } from '../../utils/duration';
 import { invoke, listen } from '../../utils/tauri-events';
 
+const SESSIONS_BEFORE_LONG_RELAX = 4;
+
 export class TimerService {
   private _mode: TimerMode = 'Work';
   private _cycle = 0;
@@ -78,6 +80,21 @@ export class TimerService {
 
   get cycle() {
     return this._cycle;
+  }
+
+  /**
+   * Number of work sessions completed since the last long break, all of them
+   * are included during the long break itself
+   */
+  get completedSessions() {
+    const isLongRelax =
+      this._mode === 'Relax' &&
+      this._cycle > 0 &&
+      this._cycle % SESSIONS_BEFORE_LONG_RELAX === 0;
+
+    return isLongRelax
+      ? SESSIONS_BEFORE_LONG_RELAX
+      : this._cycle % SESSIONS_BEFORE_LONG_RELAX;
   }
 
   get isRunning(): boolean {

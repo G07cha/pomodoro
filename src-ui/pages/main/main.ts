@@ -22,7 +22,7 @@ timerUI.setUIState(UIState.Reset);
 
 timerService.onStart(() => {
   timerUI.setMode(timerService.mode);
-  timerUI.setCycle(timerService.cycle % 5);
+  timerUI.setCycle(timerService.completedSessions);
 });
 
 timerService.onTick((duration) => {
@@ -47,7 +47,7 @@ timerService.onPause(() => {
 timerService.onResume(() => {
   timerUI.setUIState(UIState.Running);
   timerUI.setMode(timerService.mode);
-  timerUI.setCycle(timerService.cycle % 5);
+  timerUI.setCycle(timerService.completedSessions);
   timerUI.setText(lastTickTime);
 });
 

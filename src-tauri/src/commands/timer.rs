@@ -1,22 +1,6 @@
 use tauri::{command, Emitter, Runtime, State, Window};
 
-use crate::{
-  state::{Pomodoro, TimerMode},
-  PomodoroState, SettingsState, TimerState, TimerStatePayload,
-};
-
-fn update_pomodoro_state(state: &Pomodoro) -> Pomodoro {
-  match state.mode {
-    TimerMode::Relax => Pomodoro {
-      mode: TimerMode::Work,
-      cycles: state.cycles + 1,
-    },
-    TimerMode::Work => Pomodoro {
-      mode: TimerMode::Relax,
-      cycles: state.cycles,
-    },
-  }
-}
+use crate::{PomodoroState, SettingsState, TimerState, TimerStatePayload};
 
 #[command]
 pub fn toggle_timer<R: Runtime>(
@@ -71,7 +55,7 @@ pub fn next_timer_cycle<R: Runtime>(
 ) -> Result<(), String> {
   let mut pomodoro_state = pomodoro_state.lock().unwrap();
 
-  *pomodoro_state = update_pomodoro_state(&pomodoro_state);
+  pomodoro_state.advance();
   let new_duration = pomodoro_state.duration(&settings.read().unwrap());
   timer.reset(new_duration);
   timer.resume();
