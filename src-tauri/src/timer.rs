@@ -70,6 +70,14 @@ impl Timer {
     }
   }
 
+  /// Whether the countdown has reached zero and the timer was not reset since then.
+  pub fn is_ended(&self) -> bool {
+    match *self.phase.borrow() {
+      Phase::Running { deadline } => remaining_until(deadline).is_zero(),
+      Phase::Paused { .. } => false,
+    }
+  }
+
   pub fn remaining(&self) -> Duration {
     self.phase.borrow().remaining()
   }
@@ -230,6 +238,7 @@ mod tests {
     timer.reset(Duration::from_secs(5));
 
     assert!(!timer.is_running());
+    assert!(!timer.is_ended());
     assert_eq!(timer.remaining(), Duration::from_secs(5));
   }
 
@@ -257,6 +266,7 @@ mod tests {
     sleep(TICK * 8);
 
     assert!(!timer.is_running());
+    assert!(timer.is_ended());
     let calls = calls.lock().unwrap();
     // One emission on resume plus one per tick boundary (3, 2, 1, 0 ticks left).
     let tick_indices: Vec<u128> = calls

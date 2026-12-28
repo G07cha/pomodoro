@@ -1,8 +1,8 @@
 use anyhow::{ensure, Result};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-use crate::{SettingsState, TimerState, MAIN_WINDOW_LABEL};
+use crate::{helpers::timer::emit_timer_state, SettingsState, TimerState};
 
 pub fn setup_shortcuts<R: Runtime>(app_handle: &AppHandle<R>) {
   let settings_state = app_handle.state::<SettingsState>();
@@ -131,13 +131,8 @@ fn register_toggle_shortcut<R: Runtime>(
     .global_shortcut()
     .on_shortcut(shortcut, |app_handle, _, event| {
       if event.state == ShortcutState::Pressed {
-        let timer = app_handle.state::<TimerState>();
-        timer.toggle();
-        app_handle
-          .get_webview_window(MAIN_WINDOW_LABEL)
-          .expect("Failed to find main window")
-          .emit("timer-running-change", timer.is_running())
-          .unwrap();
+        app_handle.state::<TimerState>().toggle();
+        emit_timer_state(app_handle).unwrap();
       }
     })?;
 

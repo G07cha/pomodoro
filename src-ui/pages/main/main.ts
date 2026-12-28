@@ -1,5 +1,3 @@
-import { message } from '@tauri-apps/plugin-dialog';
-
 import {
   disableAnimationsWhenInactive,
   disableContextMenu,
@@ -16,39 +14,35 @@ disableContextMenu();
 
 const timerService = new TimerService();
 const timerUI = new TimerUIController();
-let lastTickTime = '';
+
+const renderProgress = () => {
+  timerUI.setText(time.formatTime(timerService.remaining));
+  timerUI.setProgress(timerService.progress);
+};
 
 timerUI.setUIState(UIState.Reset);
 
-timerService.onStart(() => {
+timerService.onTick(renderProgress);
+
+timerService.onStateChange(() => {
+  renderProgress();
   timerUI.setMode(timerService.mode);
   timerUI.setCycle(timerService.completedSessions);
+
+  // Goes last because it hides time and cycles when the timer is not running
+  if (timerService.isRunning) {
+    timerUI.setUIState(UIState.Running);
+  } else {
+    timerUI.setUIState(timerService.isPaused ? UIState.Paused : UIState.Reset);
+  }
 });
 
-timerService.onTick((duration) => {
-  lastTickTime = time.formatTime(duration);
-  timerUI.setText(lastTickTime);
-  timerUI.setProgress(
-    ((duration.secs / timerService.duration.secs) * 100 - 100) * -1,
-  );
-});
+timerService.sync();
 
-timerService.onEnd(() => {
-  timerUI.setUIState(UIState.Reset);
-  message('Timer is done', { kind: 'info' }).then(() =>
-    timerService.nextCycle(),
-  );
-});
-
-timerService.onPause(() => {
-  timerUI.setUIState(UIState.Paused);
-});
-
-timerService.onResume(() => {
-  timerUI.setUIState(UIState.Running);
-  timerUI.setMode(timerService.mode);
-  timerUI.setCycle(timerService.completedSessions);
-  timerUI.setText(lastTickTime);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    timerService.sync();
+  }
 });
 
 timerUI.onPlayClick(() => timerService.toggle());

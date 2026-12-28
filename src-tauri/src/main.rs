@@ -37,8 +37,10 @@ use crate::state::TimerMode;
 pub struct TimerStatePayload {
   mode: TimerMode,
   cycle: u32,
+  is_running: bool,
   is_ended: bool,
   duration_secs: u32,
+  remaining_secs: u32,
 }
 
 pub const MAIN_WINDOW_LABEL: &str = "main";
@@ -48,6 +50,7 @@ pub const ABOUT_WINDOW_LABEL: &str = "about";
 // Bundled resources keep the path they have relative to `src-tauri`
 const BELL_AUDIO_RESOURCE: &str = "resources/audio/bell.mp3";
 
+// To avoid deadlocks `SettingsState` should always be locked before `PomodoroState`
 pub type TimerState = Arc<Timer>;
 pub type SettingsState = RwLock<Settings>;
 pub type PomodoroState = Mutex<Pomodoro>;
@@ -137,7 +140,6 @@ fn create_app<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::App<R> {
     .invoke_handler(tauri::generate_handler![
       toggle_timer,
       reset_timer,
-      next_timer_cycle,
       get_timer_state,
       get_settings,
       set_settings

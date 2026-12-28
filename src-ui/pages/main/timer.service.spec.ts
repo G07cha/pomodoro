@@ -22,45 +22,72 @@ describe('Timer service', () => {
     clearMocks();
   });
 
-  test('sets mode, cycle, and duration based on remote timer state', async () => {
-    const expectedMode: TimerMode = 'Relax';
-    const expectedCycle = 3;
-    const expectedDuration = Duration.fromSecs(100);
-    const response: TimerStatePayload = {
-      mode: expectedMode,
-      cycle: expectedCycle,
-      duration_secs: expectedDuration.secs,
-      is_ended: false,
-    };
+  const state: TimerStatePayload = {
+    mode: 'Work',
+    cycle: 0,
+    is_running: true,
+    is_ended: false,
+    duration_secs: 100,
+    remaining_secs: 100,
+  };
 
-    const getTimerStateMock = mockCommand('get_timer_state', response);
+  test('requests remote timer state on sync', async () => {
+    mockCommand('get_timer_state', {
+      ...state,
+      mode: 'Relax',
+      cycle: 3,
+      remaining_secs: 25,
+    } satisfies TimerStatePayload);
+    const onStateChangeSpy = vi.fn();
 
     const timerService = new TimerService();
+    timerService.onStateChange(onStateChangeSpy);
+    await timerService.sync();
 
-    await getTimerStateMock;
-
-    expect(timerService.mode).toBe(expectedMode);
-    expect(timerService.cycle).toBe(expectedCycle);
-    expect(timerService.duration).toEqual(expectedDuration);
+    expect(onStateChangeSpy).toBeCalledTimes(1);
+    expect(timerService.mode).toBe('Relax');
+    expect(timerService.cycle).toBe(3);
+    expect(timerService.duration).toEqual(Duration.fromSecs(100));
+    expect(timerService.remaining).toEqual(Duration.fromSecs(25));
+    expect(timerService.progress).toBe(75);
   });
 
-  test('passes duration to listener on tick', async () => {
-    const response: TimerStatePayload = {
-      mode: 'Relax',
-      cycle: 0,
-      duration_secs: 10,
-      is_ended: false,
-    };
-    mockCommand('get_timer_state', response);
+  test('updates state on event', () => {
+    const onStateChangeSpy = vi.fn();
+
+    const timerService = new TimerService();
+    timerService.onStateChange(onStateChangeSpy);
+    emitEvent('timer-state', state);
+
+    expect(onStateChangeSpy).toBeCalledTimes(1);
+    expect(timerService.isRunning).toBe(true);
+  });
+
+  test('updates remaining time on tick', () => {
     const onTickSpy = vi.fn();
 
     const timerService = new TimerService();
     timerService.onTick(onTickSpy);
 
     emitEvent('timer-tick', 10);
+    expect(onTickSpy).not.toBeCalled();
 
+    emitEvent('timer-state', state);
+    emitEvent('timer-tick', 10);
     expect(onTickSpy).toBeCalledTimes(1);
-    expect(onTickSpy).toBeCalledWith(Duration.fromSecs(10));
+    expect(timerService.remaining).toEqual(Duration.fromSecs(10));
+  });
+
+  test.each<[string, Partial<TimerStatePayload>, boolean]>([
+    ['not started', { is_running: false }, false],
+    ['running', { remaining_secs: 50 }, false],
+    ['paused', { is_running: false, remaining_secs: 50 }, true],
+    ['over', { is_running: false, is_ended: true, remaining_secs: 0 }, false],
+  ])('tells if %s timer is paused', (_, changes, expected) => {
+    const timerService = new TimerService();
+    emitEvent('timer-state', { ...state, ...changes });
+
+    expect(timerService.isPaused).toBe(expected);
   });
 
   test.each<[TimerMode, number, number]>([
@@ -73,17 +100,9 @@ describe('Timer service', () => {
     ['Relax', 8, 4],
   ])(
     'counts sessions since the long break (%s, cycle %i)',
-    async (mode, cycle, expected) => {
-      const getTimerStateMock = mockCommand('get_timer_state', {
-        mode,
-        cycle,
-        duration_secs: 10,
-        is_ended: false,
-      } satisfies TimerStatePayload);
-
+    (mode, cycle, expected) => {
       const timerService = new TimerService();
-
-      await getTimerStateMock;
+      emitEvent('timer-state', { ...state, mode, cycle });
 
       expect(timerService.completedSessions).toBe(expected);
     },

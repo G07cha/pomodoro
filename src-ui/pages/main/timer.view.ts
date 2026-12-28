@@ -92,6 +92,7 @@ export class TimerUIController {
       case UIState.Reset:
         this._appElement.classList.add('paused');
         this.showIcon(TimerIcon.Play);
+        this.hideIcon(TimerIcon.Restart);
         this.setText('');
         this.setCycle(0);
         break;

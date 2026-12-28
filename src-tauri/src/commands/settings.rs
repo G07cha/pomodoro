@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
-use tauri::{command, AppHandle, Emitter, EventTarget, Runtime, State};
+use tauri::{command, AppHandle, Runtime, State};
 use ts_rs::TS;
 
 use crate::{
-  helpers::{fs::save_settings, shortcuts::update_toggle_shortcut},
+  helpers::{fs::save_settings, shortcuts::update_toggle_shortcut, timer::emit_timer_state},
   state::Settings,
-  PomodoroState, SettingsState, TimerState, TimerStatePayload, MAIN_WINDOW_LABEL,
+  PomodoroState, SettingsState, TimerState,
 };
 
 #[derive(Serialize, Deserialize, TS, Debug)]
@@ -90,27 +90,19 @@ pub fn set_settings<R: Runtime>(
 
   *settings.write().unwrap() = new_settings.clone();
 
-  let pomodoro = pomodoro_state.lock().unwrap();
-  let duration = pomodoro.duration(&new_settings);
+  let (old_duration, duration) = {
+    let pomodoro = pomodoro_state.lock().unwrap();
+    (
+      pomodoro.duration(&old_settings),
+      pomodoro.duration(&new_settings),
+    )
+  };
 
-  // Other settings should not affect the session in progress
-  if duration != pomodoro.duration(&old_settings) {
+  // Other settings should not affect the session in progress. When it is already over new settings
+  // are going to be used for the next one.
+  if duration != old_duration && !timer.is_ended() {
     timer.reset(duration);
-
-    let main_window = EventTarget::webview_window(MAIN_WINDOW_LABEL);
-    app_handle
-      .emit_to(
-        main_window.clone(),
-        "timer-state",
-        TimerStatePayload {
-          cycle: pomodoro.cycles,
-          duration_secs: duration.as_secs() as u32,
-          is_ended: false,
-          mode: pomodoro.mode,
-        },
-      )
-      .and_then(|_| app_handle.emit_to(main_window, "timer-running-change", false))
-      .map_err(|e| format!("Failed to communicate new state, {}", e))?;
+    emit_timer_state(&app_handle).map_err(|e| format!("Failed to communicate new state, {}", e))?;
   }
 
   Ok(())

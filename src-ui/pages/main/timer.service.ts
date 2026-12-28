@@ -10,56 +10,33 @@ export class TimerService {
   private _mode: TimerMode = 'Work';
   private _cycle = 0;
   private _duration: Duration = new Duration(0);
+  private _remaining: Duration = new Duration(0);
   private _isRunning = false;
+  private _isEnded = false;
+  private stateListeners: (() => void)[] = [];
 
   constructor() {
-    invoke<TimerStatePayload>('get_timer_state').then(
-      ({ cycle, duration_secs, mode }) => {
-        this._mode = mode;
-        this._cycle = cycle;
-        this._duration = Duration.fromSecs(duration_secs);
-      },
+    listen<TimerStatePayload>('timer-state', ({ payload }) =>
+      this.setState(payload),
     );
   }
 
-  onTick = (listener: (duration: Duration) => void) =>
+  /**
+   * Requests the current state, events could be missed if the page was
+   * suspended while the window was hidden
+   */
+  sync = async () =>
+    this.setState(await invoke<TimerStatePayload>('get_timer_state'));
+
+  onStateChange = (listener: () => void) => {
+    this.stateListeners.push(listener);
+  };
+
+  onTick = (listener: () => void) =>
     listen<number>('timer-tick', ({ payload: timeSecs }) => {
-      listener(Duration.fromSecs(timeSecs));
-    });
-
-  onEnd = (listener: () => void) =>
-    listen<TimerStatePayload>('timer-state', ({ payload }) => {
-      this._mode = payload.mode;
-      this._cycle = payload.cycle;
-      this._duration = Duration.fromSecs(payload.duration_secs);
-
-      if (payload.is_ended) {
-        listener();
-      }
-    });
-
-  onStart = (listener: () => void) =>
-    listen<TimerStatePayload>('timer-state', ({ payload }) => {
-      this._mode = payload.mode;
-      this._cycle = payload.cycle;
-      this._duration = Duration.fromSecs(payload.duration_secs);
-
-      if (payload.is_ended === false) {
-        listener();
-      }
-    });
-
-  onPause = (listener: () => void) =>
-    listen<boolean>('timer-running-change', ({ payload: isRunning }) => {
-      this._isRunning = isRunning;
-      if (isRunning === false) {
-        listener();
-      }
-    });
-
-  onResume = (listener: () => void) =>
-    listen<boolean>('timer-running-change', ({ payload: isRunning }) => {
-      if (isRunning) {
+      // The tick could arrive before or after the state it belongs to
+      if (this._isRunning) {
+        this._remaining = Duration.fromSecs(timeSecs);
         listener();
       }
     });
@@ -68,7 +45,18 @@ export class TimerService {
 
   reset = () => invoke('reset_timer');
 
-  nextCycle = () => invoke('next_timer_cycle');
+  private setState(state: TimerStatePayload) {
+    this._mode = state.mode;
+    this._cycle = state.cycle;
+    this._duration = Duration.fromSecs(state.duration_secs);
+    this._remaining = Duration.fromSecs(state.remaining_secs);
+    this._isRunning = state.is_running;
+    this._isEnded = state.is_ended;
+
+    for (const listener of this.stateListeners) {
+      listener();
+    }
+  }
 
   get duration() {
     return this._duration;
@@ -97,7 +85,31 @@ export class TimerService {
       : this._cycle % SESSIONS_BEFORE_LONG_RELAX;
   }
 
+  get remaining() {
+    return this._remaining;
+  }
+
+  /**
+   * Elapsed part of the duration in percents
+   */
+  get progress() {
+    return this._duration.secs === 0
+      ? 0
+      : (1 - this._remaining.secs / this._duration.secs) * 100;
+  }
+
   get isRunning(): boolean {
     return this._isRunning;
+  }
+
+  /**
+   * Whether the timer was started and can be continued
+   */
+  get isPaused(): boolean {
+    return (
+      !this._isRunning &&
+      !this._isEnded &&
+      this._remaining.secs < this._duration.secs
+    );
   }
 }
