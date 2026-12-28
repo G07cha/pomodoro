@@ -70,7 +70,9 @@ fn create_audio_notification_thread<R: tauri::Runtime>(
           let settings_state = app_handle.state::<SettingsState>();
           let settings_state = settings_state.read().unwrap();
           if settings_state.should_play_sound == Some(true) {
-            sound_player.play(&bell_audio_path).unwrap();
+            if let Err(error) = sound_player.play(&bell_audio_path) {
+              eprintln!("Unable to play sound due to error {:?}", error);
+            }
           }
         }
       }
