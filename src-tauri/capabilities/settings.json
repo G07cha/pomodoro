@@ -1,0 +1,18 @@
+{
+  "identifier": "settings-window",
+  "description": "Saves settings on close and manages autostart",
+  "platforms": [
+    "macOS",
+    "windows",
+    "linux"
+  ],
+  "windows": [
+    "settings"
+  ],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-destroy",
+    "dialog:allow-message",
+    "autostart:default"
+  ]
+}

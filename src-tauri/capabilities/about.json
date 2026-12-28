@@ -1,0 +1,23 @@
+{
+  "identifier": "about-window",
+  "description": "Shows app version and links to the repository",
+  "platforms": [
+    "macOS",
+    "windows",
+    "linux"
+  ],
+  "windows": [
+    "about"
+  ],
+  "permissions": [
+    "core:app:allow-version",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://github.com/G07cha/pomodoro"
+        }
+      ]
+    }
+  ]
+}

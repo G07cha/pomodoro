@@ -1,0 +1,15 @@
+{
+  "identifier": "main-window",
+  "description": "Receives timer updates",
+  "platforms": [
+    "macOS",
+    "windows",
+    "linux"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:default"
+  ]
+}
