@@ -24,7 +24,12 @@ settingsUI.setFormValues({
   longRelaxDuration: settings.longRelaxDuration.mins,
 });
 
-webview.window.onCloseRequested(async () => {
+webview.window.onCloseRequested(async (event) => {
+  if (!settingsUI.reportValidity()) {
+    event.preventDefault();
+    return;
+  }
+
   const formValues = settingsUI.getFormValues();
   const newSettings: Settings = {
     ...settings,
@@ -40,9 +45,12 @@ webview.window.onCloseRequested(async () => {
     try {
       await settingsService.setSettings(newSettings);
     } catch (error) {
-      message(`${error}`, { kind: 'error', title: 'Unable to save settings' });
+      // Keep the window open to let the user correct the settings
+      event.preventDefault();
+      await message(`${error}`, {
+        kind: 'error',
+        title: 'Unable to save settings',
+      });
     }
   }
-
-  webview.window.hide();
 });

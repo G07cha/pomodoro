@@ -77,6 +77,14 @@ export class SettingsUIController {
     this.shouldPlaySoundInput.checked = Boolean(values.shouldPlaySound);
   }
 
+  /**
+   * Checks form values and points the user to the first invalid one
+   * @returns whether all values are valid
+   */
+  reportValidity(): boolean {
+    return this.settingsForm.reportValidity();
+  }
+
   getFormValues(): FormValues {
     const formData = new FormData(this.settingsForm);
     const formValues: FormValues = {

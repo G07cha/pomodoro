@@ -30,6 +30,28 @@ impl From<Settings> for SettingsPayload {
   }
 }
 
+/// Matches the limit of inputs in the settings window.
+const MAX_DURATION_SECS: u32 = 9999 * 60;
+
+impl SettingsPayload {
+  fn validate(&self) -> Result<(), String> {
+    let durations = [
+      self.work_duration_secs,
+      self.relax_duration_secs,
+      self.long_relax_duration_secs,
+    ];
+
+    if durations
+      .iter()
+      .all(|duration| (1..=MAX_DURATION_SECS).contains(duration))
+    {
+      Ok(())
+    } else {
+      Err("Durations should be between 1 and 9999 minutes".to_string())
+    }
+  }
+}
+
 #[command]
 pub fn get_settings(settings: State<'_, SettingsState>) -> Result<SettingsPayload, String> {
   let settings = settings
@@ -47,6 +69,8 @@ pub fn set_settings<R: Runtime>(
   pomodoro_state: State<'_, PomodoroState>,
   app_handle: AppHandle<R>,
 ) -> Result<(), String> {
+  new_settings.validate()?;
+
   let old_settings = settings.read().unwrap().clone();
   let new_settings: Settings = new_settings.into();
   let old_shortcut = old_settings.toggle_timer_shortcut.as_deref();
@@ -149,6 +173,25 @@ mod tests {
     assert!(app.state::<TimerState>().is_running());
 
     Ok(())
+  }
+
+  #[serial(fs)]
+  #[test]
+  fn it_rejects_durations_out_of_range() {
+    let app = app_with_running_timer(TimerMode::Work);
+
+    for work_duration in [0, u64::from(MAX_DURATION_SECS) + 1].map(Duration::from_secs) {
+      let result = save(
+        &app,
+        Settings {
+          work_duration,
+          ..Default::default()
+        },
+      );
+
+      assert!(result.is_err());
+      assert!(app.state::<TimerState>().is_running());
+    }
   }
 
   #[serial(fs)]
