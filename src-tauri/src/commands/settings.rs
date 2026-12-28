@@ -3,10 +3,7 @@ use tauri::{command, AppHandle, Emitter, EventTarget, Runtime, State};
 use ts_rs::TS;
 
 use crate::{
-  helpers::{
-    fs::save_settings,
-    shortcuts::{register_toggle_shortcut, unregister_toggle_shortcut},
-  },
+  helpers::{fs::save_settings, shortcuts::update_toggle_shortcut},
   state::{Settings, TimerMode},
   PomodoroState, SettingsState, TimerState, TimerStatePayload, MAIN_WINDOW_LABEL,
 };
@@ -73,18 +70,12 @@ pub fn set_settings<R: Runtime>(
   save_settings(&app_handle, &settings)
     .map_err(|e| format!("Failed to write settings with error {}", e))?;
 
-  if let Some(toggle_timer_shortcut) = &settings.toggle_timer_shortcut {
-    register_toggle_shortcut(&app_handle, toggle_timer_shortcut)
-      .map_err(|e| format!("Failed to register shortcut with error {}", e))?;
-
-    if let Some(old_toggle_timer_shortcut) = &old_settings.toggle_timer_shortcut {
-      unregister_toggle_shortcut(&app_handle, old_toggle_timer_shortcut)
-        .map_err(|e| format!("Failed to unregister old shortcut with error {}", e))?;
-    }
-  } else if let Some(old_toggle_timer_shortcut) = &old_settings.toggle_timer_shortcut {
-    unregister_toggle_shortcut(&app_handle, old_toggle_timer_shortcut)
-      .map_err(|e| format!("Failed to unregister old shortcut with error {}", e))?;
-  }
+  update_toggle_shortcut(
+    &app_handle,
+    old_settings.toggle_timer_shortcut.as_deref(),
+    settings.toggle_timer_shortcut.as_deref(),
+  )
+  .map_err(|e| format!("Failed to update shortcut with error {}", e))?;
 
   Ok(())
 }
