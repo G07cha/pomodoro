@@ -1,6 +1,6 @@
-use anyhow::Result;
+use anyhow::{ensure, Result};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 use crate::{SettingsState, TimerState, MAIN_WINDOW_LABEL};
 
@@ -33,7 +33,10 @@ pub fn update_toggle_shortcut<R: Runtime>(
     register_toggle_shortcut(app_handle, shortcut)?;
   }
   if let Some(shortcut) = change.unregister {
-    unregister_toggle_shortcut(app_handle, shortcut)?;
+    // The new shortcut is already in use at this point
+    if let Err(error) = unregister_toggle_shortcut(app_handle, shortcut) {
+      eprintln!("Failed to unregister shortcut {shortcut} with error {error}");
+    }
   }
 
   Ok(())
@@ -60,11 +63,60 @@ impl ShortcutChange {
       return Ok(Self::default());
     }
 
+    if let Some(shortcut) = &new {
+      ensure!(
+        is_safe_to_capture(shortcut),
+        "the shortcut should include Control, Alt or Command/Windows key"
+      );
+    }
+
     Ok(Self {
       register: new,
       unregister: old,
     })
   }
+}
+
+/// Global shortcuts are captured system-wide, so registering a key that is used for typing would
+/// make it unusable in all other apps.
+fn is_safe_to_capture(shortcut: &Shortcut) -> bool {
+  use Code::*;
+
+  shortcut
+    .mods
+    .intersects(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER)
+    || matches!(
+      shortcut.key,
+      F1 | F2
+        | F3
+        | F4
+        | F5
+        | F6
+        | F7
+        | F8
+        | F9
+        | F10
+        | F11
+        | F12
+        | F13
+        | F14
+        | F15
+        | F16
+        | F17
+        | F18
+        | F19
+        | F20
+        | F21
+        | F22
+        | F23
+        | F24
+        | MediaPlay
+        | MediaPause
+        | MediaPlayPause
+        | MediaStop
+        | MediaTrackNext
+        | MediaTrackPrevious
+    )
 }
 
 fn register_toggle_shortcut<R: Runtime>(
@@ -160,8 +212,30 @@ mod change_tests {
   }
 
   #[test]
-  fn it_rejects_invalid_new_shortcut() {
-    assert!(ShortcutChange::between(Some("Control + A"), Some("Control")).is_err());
+  fn it_rejects_unusable_new_shortcut() {
+    for new in ["Control", "Control + Arrow", "A", "Shift + A", "Space"] {
+      assert!(
+        ShortcutChange::between(None, Some(new)).is_err(),
+        "{new} should be rejected"
+      );
+    }
+  }
+
+  #[test]
+  fn it_accepts_usable_new_shortcut() -> Result<()> {
+    for new in [
+      "Super + Shift + A",
+      "Alt + ArrowLeft",
+      "Control + BracketRight",
+      "F13",
+    ] {
+      assert_eq!(
+        ShortcutChange::between(None, Some(new))?.register,
+        shortcut(new)
+      );
+    }
+
+    Ok(())
   }
 }
 

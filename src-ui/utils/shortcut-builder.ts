@@ -10,8 +10,9 @@ export class ShortcutBuilder {
       .map((value) =>
         value
           .replace(/^(Key|Digit)/, '')
-          .replace(/^Meta/, 'Super')
-          .replace(/(Left|Right)$/, ''),
+          // Only modifiers can be used from either side, "ArrowLeft" is a separate key
+          .replace(/^(Control|Shift|Alt|Meta)(Left|Right)$/, '$1')
+          .replace(/^Meta$/, 'Super'),
       )
       .join(' + ');
 }

@@ -47,45 +47,47 @@ pub fn set_settings<R: Runtime>(
   pomodoro_state: State<'_, PomodoroState>,
   app_handle: AppHandle<R>,
 ) -> Result<(), String> {
-  let mut settings = settings.write().unwrap();
-  let old_settings = settings.clone();
+  let old_settings = settings.read().unwrap().clone();
+  let new_settings: Settings = new_settings.into();
+  let old_shortcut = old_settings.toggle_timer_shortcut.as_deref();
+  let new_shortcut = new_settings.toggle_timer_shortcut.as_deref();
 
-  *settings = new_settings.into();
+  // Goes first to avoid saving a shortcut that can't be used
+  update_toggle_shortcut(&app_handle, old_shortcut, new_shortcut)
+    .map_err(|e| format!("Failed to update shortcut with error: {}", e))?;
 
-  {
-    let pomodoro = pomodoro_state.lock().unwrap();
-    let duration = pomodoro.duration(&settings);
-
-    // Other settings should not affect the session in progress
-    if duration != pomodoro.duration(&old_settings) {
-      timer.reset(duration);
-
-      let main_window = EventTarget::webview_window(MAIN_WINDOW_LABEL);
-      app_handle
-        .emit_to(
-          main_window.clone(),
-          "timer-state",
-          TimerStatePayload {
-            cycle: pomodoro.cycles,
-            duration_secs: duration.as_secs() as u32,
-            is_ended: false,
-            mode: pomodoro.mode,
-          },
-        )
-        .and_then(|_| app_handle.emit_to(main_window, "timer-running-change", false))
-        .map_err(|e| format!("Failed to communicate new state, {}", e))?;
+  if let Err(error) = save_settings(&app_handle, &new_settings) {
+    if let Err(error) = update_toggle_shortcut(&app_handle, new_shortcut, old_shortcut) {
+      eprintln!("Failed to restore shortcut with error {}", error);
     }
+
+    return Err(format!("Failed to write settings with error: {}", error));
   }
 
-  save_settings(&app_handle, &settings)
-    .map_err(|e| format!("Failed to write settings with error {}", e))?;
+  *settings.write().unwrap() = new_settings.clone();
 
-  update_toggle_shortcut(
-    &app_handle,
-    old_settings.toggle_timer_shortcut.as_deref(),
-    settings.toggle_timer_shortcut.as_deref(),
-  )
-  .map_err(|e| format!("Failed to update shortcut with error {}", e))?;
+  let pomodoro = pomodoro_state.lock().unwrap();
+  let duration = pomodoro.duration(&new_settings);
+
+  // Other settings should not affect the session in progress
+  if duration != pomodoro.duration(&old_settings) {
+    timer.reset(duration);
+
+    let main_window = EventTarget::webview_window(MAIN_WINDOW_LABEL);
+    app_handle
+      .emit_to(
+        main_window.clone(),
+        "timer-state",
+        TimerStatePayload {
+          cycle: pomodoro.cycles,
+          duration_secs: duration.as_secs() as u32,
+          is_ended: false,
+          mode: pomodoro.mode,
+        },
+      )
+      .and_then(|_| app_handle.emit_to(main_window, "timer-running-change", false))
+      .map_err(|e| format!("Failed to communicate new state, {}", e))?;
+  }
 
   Ok(())
 }
@@ -147,6 +149,26 @@ mod tests {
     assert!(app.state::<TimerState>().is_running());
 
     Ok(())
+  }
+
+  #[serial(fs)]
+  #[test]
+  fn it_does_not_apply_settings_with_invalid_shortcut() {
+    let app = app_with_running_timer(TimerMode::Work);
+
+    let result = save(
+      &app,
+      Settings {
+        toggle_timer_shortcut: Some("Control + Arrow".to_string()),
+        ..Default::default()
+      },
+    );
+
+    assert!(result.is_err());
+    assert_eq!(
+      *app.state::<SettingsState>().read().unwrap(),
+      Settings::default()
+    );
   }
 
   #[serial(fs)]
