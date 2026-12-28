@@ -4,16 +4,16 @@ description: 'Sets up local action environment with necessary components'
 runs:
   using: 'composite'
   steps:
-    - uses: moonrepo/setup-rust@v1
+    - uses: moonrepo/setup-rust@abb2d32350334249b178c401e5ec5836e0cd88d3 # v1.3.0
       with:
         cache: false
     # moonrepo/setup-rust already caches some of the paths but it's not optimal so we cache rust dependencies separately
-    - uses: Swatinem/rust-cache@v2
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: |
           src-tauri
         shared-key: base-env
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: '.nvmrc'
         cache: 'npm'
